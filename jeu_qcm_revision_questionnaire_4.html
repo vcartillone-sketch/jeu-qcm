@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Jeu QCM - Questionnaire Révision 4</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#06b6d4;--text:#e6eef6}
+    body{font-family:Inter,system-ui,Arial;margin:0;background:linear-gradient(180deg,#071022 0%, #071735 100%);color:var(--text);display:flex;align-items:center;justify-content:center;min-height:100vh}
+    .app{width:980px;max-width:96%;background:var(--card);padding:22px;border-radius:12px;box-shadow:0 8px 30px rgba(2,6,23,.6)}
+    h1{margin:0 0 8px 0;font-size:20px}
+    .meta{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+    .question{background:linear-gradient(90deg, rgba(255,255,255,0.02), transparent);padding:16px;border-radius:8px;margin-bottom:12px}
+    .options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .opt{padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.05);cursor:pointer}
+    .opt.selected{outline:2px solid rgba(6,182,212,.18);background:rgba(6,182,212,.04)}
+    .controls{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+    button{background:var(--accent);color:#012; border:none;padding:10px 14px;border-radius:8px;cursor:pointer;font-weight:600}
+    .small{font-size:13px;color:#9fb6c2}
+    .score{font-size:16px;font-weight:700}
+    .results{margin-top:16px;padding:12px;background:rgba(255,255,255,0.02);border-radius:8px}
+    footer{margin-top:14px;font-size:13px;color:#88a7b4}
+    .correct{background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.25)}
+    .wrong{background:rgba(239,68,68,0.08);border-color:rgba(239,68,68,0.2)}
+    .top-controls{display:flex;gap:8px;margin-bottom:10px}
+    .hint{font-size:13px;color:#a0c8d2}
+  </style>
+</head>
+<body>
+  <div class="app" role="application">
+    <h1>Jeu QCM — Révision (Questionnaire 4)</h1>
+    <div class="top-controls">
+      <button id="randomBtn">Tirer 20 questions aléatoires</button>
+      <button id="resetBtn">Réinitialiser</button>
+      <button id="exportBtn">Exporter résultats (CSV)</button>
+      <div style="flex:1"></div>
+      <div class="hint">Astuce: copie-colle ce fichier en `.html` et ouvre-le dans ton navigateur.</div>
+    </div>
+    <div class="meta">
+      <div class="small">Questions: <span id="qcount">50</span></div>
+      <div class="small">Actuelle: <span id="qindex">1</span>/ <span id="qtotal">50</span></div>
+      <div style="flex:1"></div>
+      <div class="score">Score: <span id="score">0</span></div>
+    </div>
+
+    <div class="question" id="questionBox">
+      <div id="questionText">Chargement...</div>
+    </div>
+
+    <div class="options" id="optionsBox"></div>
+
+    <div class="controls">
+      <div>
+        <button id="prevBtn">◀ Précédent</button>
+        <button id="nextBtn">Suivant ▶</button>
+      </div>
+      <div>
+        <button id="checkBtn">Valider réponse</button>
+        <button id="finishBtn">Terminer & Corriger</button>
+      </div>
+    </div>
+
+    <div id="results" class="results" style="display:none"></div>
+    <footer>Jeu généré à partir du fichier fourni. Bonnes révisions !</footer>
+  </div>
+
+<script>
+// QUESTIONS: inchangées (extraites du document 'questionnaire de revision 4.docx').
+const QUESTIONS_MASTER = [
+  {q: "Le cancer est défini comme :", options:["Une infection virale","Une multiplication cellulaire anarchique","Une tumeur bénigne","Une réponse auto-immune"], answer:1},
+  {q: "Un sarcome se développe à partir :", options:["D’un tissu épithélial","D’un tissu de soutien","Du sang","De la peau uniquement"], answer:1},
+  {q: "Un carcinome concerne :", options:["Les lymphocytes","La moelle osseuse","L’épithélium","Le tissu nerveux"], answer:2},
+  {q: "Un cancer hématopoïétique concerne :", options:["Le sang ou les organes lymphoïdes","Le foie","Le pancréas","L’épiderme"], answer:0},
+  {q: "Le terme de métastase désigne :", options:["Un cancer localisé","Une prolifération bénigne","La diffusion à distance d’une tumeur","Une anomalie congénitale"], answer:2},
+  {q: "Le processus tumoral implique obligatoirement :", options:["Une transformation maligne","Une inflammation aiguë","Une fièvre","Une allergie"], answer:0},
+  {q: "Une mutation cancérigène peut toucher :", options:["La peau seulement","La lymphe","Les hormones thyroïdiennes","L’ADN"], answer:3},
+  {q: "Les facteurs environnementaux incluent :", options:["UV","Tabac","Alcool","Contagion virale"], answer:0},
+  {q: "Les virus oncogènes incluent :", options:["VIH","HPV","EBV","Tous les précédents"], answer:1},
+  {q: "Les facteurs comportementaux incluent :", options:["Radiation ionisante","Tabagisme","Radon","Champ magnétique"], answer:1},
+
+  {q: "Le TNM permet :", options:["L’analyse histologique","La classification des stades tumoraux","L’étude du cycle cellulaire","Le diagnostic d’infection"], answer:1},
+  {q: "Le 'T' de TNM correspond à :", options:["Tuméfaction","Toxine tumorale","Tableau sanguin","Tumeur primitive"], answer:3},
+  {q: "Le 'N' évalue :", options:["Le nombre de tumeurs","L’envahissement ganglionnaire","Le taux de neutrophiles","La nécrose tumorale"], answer:1},
+  {q: "Le 'M' correspond à :", options:["Métastases","Myélome","Mutations","Myxome"], answer:0},
+  {q: "Un examen pour évaluer N est :", options:["Radiographie thoracique","Biopsie ganglionnaire","Gaz du sang","Échographie hépatique"], answer:1},
+  {q: "Un examen pour évaluer M est :", options:["PET-scan","Glycémie","ECG","Écho cardiaque"], answer:0},
+  {q: "Le ganglion sentinelle est :", options:["Le premier relais lymphatique d’une tumeur","Le premier organe métastasé","Un ganglion infectieux","Un marqueur tumoral"], answer:0},
+  {q: "Son étude permet :", options:["De diagnostiquer une infection","D’évaluer la dissémination","De mesurer la glycémie","De détecter une thrombose"], answer:1},
+  {q: "Une métastase osseuse se retrouve souvent dans :", options:["Le cancer du sein","Le cancer du pancréas","Le cancer du côlon","Le cancer de la thyroïde"], answer:0},
+  {q: "Les métastases cérébrales sont fréquentes dans :", options:["Le cancer du sein","Le mélanome","Le cancer bronchique","Toutes les réponses"], answer:3},
+
+  {q: "La chirurgie est un traitement :", options:["Antiviral","Général","Local","Analgésique"], answer:2},
+  {q: "La radiothérapie agit en :", options:["Provoquant des cassures de l’ADN","Bloquant les récepteurs hormonaux","Favorisant la croissance tissulaire","Agissant uniquement sur les cellules saines"], answer:0},
+  {q: "La chimiothérapie est :", options:["Localisée","Générale","Antiseptique","Neurologique"], answer:1},
+  {q: "L’hormonothérapie agit en :", options:["Bloquant certains récepteurs","Détruisant toutes les cellules tumorales","Remplaçant les hormones manquantes","Favorisant la mitose"], answer:0},
+  {q: "L’immunothérapie agit en :", options:["Intoxiquant les cellules saines","Levant l’inhibition des lymphocytes T","Inhibant les T lymphocytes","Diminuant la fièvre"], answer:1},
+  {q: "Les thérapies ciblées agissent sur :", options:["Les virus","Le pancréas","Les récepteurs de facteurs de croissance","La peau"], answer:2},
+  {q: "La chimio néo-adjuvante :", options:["Se fait avant la chirurgie","Se fait après","N’est utilisée qu’en pédiatrie","Sert à éviter l’anesthésie"], answer:0},
+  {q: "La chimio adjuvante a pour objectif :", options:["Réduire la tumeur avant chirurgie","Éliminer les cellules résiduelles après chirurgie","Stimuler la croissance tumorale","Donner une aplasie"], answer:1},
+  {q: "Une toxicité fréquente de la chimiothérapie est :", options:["Myélotoxicité","Troubles visuels","Hypertension","Myopie"], answer:0},
+  {q: "La mucite correspond à :", options:["Une thrombose","Une hémorragie digestive","Une infection osseuse","Une inflammation des muqueuses"], answer:3},
+
+  {q: "La LAM touche :", options:["Les lymphoblastes","Les myéloblastes","Les plaquettes","Les globules rouges"], answer:1},
+  {q: "Une aplasie médullaire signifie :", options:["Une hyperproduction de cellules","Une infection virale","Une destruction musculaire","Un arrêt de l’hématopoïèse"], answer:3},
+  {q: "Une valeur en faveur d'une aplasie :", options:["Neutrophiles < 500","Hb > 17 g/dL","Plaquettes > 300 000","Lymphocytes > 3 000"], answer:0},
+  {q: "Le myélogramme consiste en :", options:["Une radio des os","L’étude de la moelle osseuse prélevée","Un scanner","Un prélèvement sanguin simple"], answer:1},
+  {q: "Un patient en aplasie doit être placé en :", options:["Précautions gouttelettes","Précautions contact","Précautions protectrices","Isolement respiratoire strict"], answer:2},
+  {q: "La pancytopénie est :", options:["La diminution des 3 lignées sanguines","L’augmentation des globules rouges","Une infection pulmonaire","Un excès de neutrophiles"], answer:0},
+  {q: "Une leucopénie est une diminution :", options:["Des plaquettes","Des globules blancs","De l’hémoglobine","Du fer"], answer:1},
+  {q: "Une thrombopénie augmente le risque :", options:["D’hémorragie","D’hyperglycémie","D’hypertension","De thrombose sévère"], answer:0},
+  {q: "Un syndrome anémique comprend :", options:["Dyspnée","Asthénie","Pâleur","Tout le précédent"], answer:3},
+  {q: "Les blasts sont :", options:["Des cellules matures","Des cellules immatures","Des plaquettes","Des globules rouges vieillis"], answer:1},
+
+  {q: "La polyglobulie de Vaquez touche :", options:["Les plaquettes","Les globules rouges","Les neutrophiles","Les lymphocytes"], answer:1},
+  {q: "La thrombocytémie essentielle touche :", options:["Les thrombocytes","Les érythrocytes","Les lymphocytes","Les monocytes"], answer:0},
+  {q: "La LMC touche principalement :", options:["Les plaquettes","Les lymphocytes T","Les neutrophiles","Les macrophages"], answer:2},
+  {q: "Un facteur de risque du cancer du col est :", options:["Le sport","Les partenaires multiples","Le diabète","La consommation d’eau"], answer:1},
+  {q: "Le principal agent infectieux du cancer du col est :", options:["HPV","HSV","EBV","VIH uniquement"], answer:0},
+  {q: "Un moyen de prévention primaire :", options:["Frottis","IRM","Vaccination HPV","Biopsie"], answer:2},
+  {q: "Un moyen de prévention secondaire :", options:["Vaccination","Frottis","Arrêt du tabac","Radio thoracique"], answer:1},
+  {q: "Un rapport sexuel précoce est :", options:["Une manifestation tumorale","Un signe clinique","Un facteur de risque","Un traitement"], answer:2},
+  {q: "Un signe du syndrome cave supérieur :", options:["Cyanose faciale","Hypothermie","Hypoglycémie","Mydriase"], answer:0},
+  {q: "Le PPS est :", options:["Programme personnalisé de soins","Plan personnalisé de soins","Plan de prévention sanitaire","Programme de prise en charge sociale"], answer:1}
+];
+
+// STATE
+let questions = JSON.parse(JSON.stringify(QUESTIONS_MASTER)); // working copy
+let index = 0; let score = 0; const totalMaster = QUESTIONS_MASTER.length;
+const qIndexEl = document.getElementById('qindex');
+const qTotalEl = document.getElementById('qtotal');
+const qTextEl = document.getElementById('questionText');
+const optionsBox = document.getElementById('optionsBox');
+const scoreEl = document.getElementById('score');
+const resultsEl = document.getElementById('results');
+
+qTotalEl.textContent = questions.length; document.getElementById('qcount').textContent = questions.length;
+
+// State for selected answers per question
+let selected = Array(questions.length).fill(null);
+let revealed = Array(questions.length).fill(false);
+
+function renderQuestion(){
+  const item = questions[index];
+  qIndexEl.textContent = index+1;
+  qTextEl.textContent = item.q;
+  optionsBox.innerHTML = '';
+  item.options.forEach((opt,i)=>{
+    const btn = document.createElement('div');
+    btn.className = 'opt'; btn.tabIndex = 0;
+    btn.innerHTML = `<strong>${String.fromCharCode(65+i)}</strong>. ${opt}`;
+    if(selected[index]===i) btn.classList.add('selected');
+    if(revealed[index]){
+      if(i===item.answer) btn.classList.add('correct');
+      else if(selected[index]===i) btn.classList.add('wrong');
+    }
+    btn.addEventListener('click',()=>{ if(!revealed[index]){ selected[index]=i; updateSelection(); }});
+    optionsBox.appendChild(btn);
+  });
+}
+function updateSelection(){ renderQuestion(); }
+
+function goNext(){ if(index<questions.length-1){ index++; renderQuestion(); } }
+function goPrev(){ if(index>0){ index--; renderQuestion(); } }
+
+function validate(){ if(selected[index]===null){ alert('Sélectionne une réponse avant de valider.'); return; }
+  if(!revealed[index]){
+    revealed[index]=true;
+    if(selected[index]===questions[index].answer){ score++; scoreEl.textContent = score; }
+    renderQuestion();
+  } else { alert('Déjà validée.'); }
+}
+
+function finish(){ // reveal all, compute final score
+  let final=0;
+  for(let i=0;i<questions.length;i++){
+    if(!revealed[i]) revealed[i]=true;
+    if(selected[i]===questions[i].answer) final++;
+  }
+  score = final; scoreEl.textContent = score;
+  renderQuestion();
+  // show breakdown
+  resultsEl.style.display='block';
+  resultsEl.innerHTML = `<strong>Résultat final : ${score} / ${questions.length}</strong><br/><br/>` + generateBreakdown();
+}
+
+function generateBreakdown(){
+  const lines = [];
+  questions.forEach((q,i)=>{
+    const sel = selected[i]===null? '—' : String.fromCharCode(65+selected[i]);
+    const corr = String.fromCharCode(65+q.answer);
+    const ok = (selected[i]===q.answer)? '✔' : '✖';
+    lines.push(`${i+1}. ${ok} Sélection: ${sel} — Correct: ${corr} — ${q.q}`);
+  });
+  return `<pre style="white-space:pre-wrap;font-size:13px;color:#bfeaf7">${lines.join('
+')}</pre>`;
+}
+
+// RANDOM - tirage N questions (par défaut 20)
+function pickRandom(n=20){
+  const pool = [...QUESTIONS_MASTER];
+  for(let i=pool.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
+  questions = pool.slice(0, Math.min(n,pool.length));
+  // reset state
+  selected = Array(questions.length).fill(null);
+  revealed = Array(questions.length).fill(false);
+  index = 0; score = 0; scoreEl.textContent = score;
+  qTotalEl.textContent = questions.length; document.getElementById('qcount').textContent = questions.length;
+  resultsEl.style.display='none'; renderQuestion();
+}
+
+function resetAll(){ questions = JSON.parse(JSON.stringify(QUESTIONS_MASTER)); selected = Array(questions.length).fill(null); revealed = Array(questions.length).fill(false); index=0; score=0; scoreEl.textContent=0; qTotalEl.textContent=questions.length; document.getElementById('qcount').textContent=questions.length; resultsEl.style.display='none'; renderQuestion(); }
+
+// EXPORT CSV
+function exportCSV(){
+  const rows = [['N°','Question','Réponse choisie','Réponse correcte']];
+  questions.forEach((q,i)=>{
+    const chosen = selected[i]===null? '': q.options[selected[i]] || '';
+    const correct = q.options[q.answer] || '';
+    rows.push([i+1, q.q, chosen, correct]);
+  });
+  const csvContent = rows.map(r=> r.map(cell=> '"'+String(cell).replace(/"/g,'""')+'"').join(',')).join('
+');
+  const blob = new Blob([csvContent], {type: 'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'resultats_qcm.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+
+// Buttons
+document.getElementById('nextBtn').addEventListener('click',()=>{ goNext(); });
+document.getElementById('prevBtn').addEventListener('click',()=>{ goPrev(); });
+document.getElementById('checkBtn').addEventListener('click',()=>{ validate(); });
+document.getElementById('finishBtn').addEventListener('click',()=>{ if(confirm('Terminer le QCM et corriger ?')) finish(); });
+document.getElementById('randomBtn').addEventListener('click',()=>{ if(confirm('Tirer 20 questions aléatoires (remplacera le QCM actuel) ?')) pickRandom(20); });
+document.getElementById('resetBtn').addEventListener('click',()=>{ if(confirm('Réinitialiser tout et revenir à la banque complète de questions ?')) resetAll(); });
+document.getElementById('exportBtn').addEventListener('click',()=>{ exportCSV(); });
+
+// keyboard
+document.addEventListener('keydown',(e)=>{
+  if(e.key==='ArrowRight') goNext();
+  if(e.key==='ArrowLeft') goPrev();
+  if(['1','2','3','4'].includes(e.key)){
+    const k = parseInt(e.key,10)-1; if(!revealed[index]) selected[index]=k; renderQuestion(); }
+  if(e.key==='Enter') validate();
+});
+
+renderQuestion();
+</script>
+</body>
+</html>
